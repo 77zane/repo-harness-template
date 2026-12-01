@@ -91,6 +91,7 @@ export function resolveModeGates(mode, rootDir = ROOT) {
       { id: 'boundaries', args: ['scripts/check-boundaries.mjs'] },
       { id: 'test-patterns', args: ['scripts/check-test-patterns.mjs'] },
       { id: 'hygiene', args: ['scripts/check-file-hygiene.mjs', '--check'] },
+      { id: 'provisional', args: ['scripts/check-provisional.mjs'] },
       { id: 'tests', args: ['--test', ...allTests] },
       { id: 'contract-touch', args: ['scripts/check-contract-touch.mjs'], blocking: false },
     ];

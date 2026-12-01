@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { checkBoundaries, checkSourceContent } from '../../scripts/check-boundaries.mjs';
 import { checkContractTouch } from '../../scripts/check-contract-touch.mjs';
 import { checkFileHygiene } from '../../scripts/check-file-hygiene.mjs';
+import { checkProvisional, findProvisionalViolations } from '../../scripts/check-provisional.mjs';
 import { checkTestPatterns, findTestPatternViolations } from '../../scripts/check-test-patterns.mjs';
 import { evaluateToolAction, extractToolAction } from '../../scripts/hooks/guard-tool.mjs';
 import { collectTestFiles, resolveModeGates } from '../../scripts/run-gates.mjs';
@@ -33,9 +34,20 @@ function withTempDir(fn) {
  * 可证伪的文档锚点、门禁与安全钩子全量反例自测。
  */
 
-test('AGENTS.md 与 .agents/hooks.json 存在，且按 Antigravity CWD（.agents/）实跑命令生效', () => {
+test('AGENTS.md、README.md 与 .agents/hooks.json 入口完整，且钩子按 .agents/ CWD 实跑生效', () => {
   const agentsMd = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8');
+  const readmeMd = readFileSync(join(ROOT, 'README.md'), 'utf8');
   assert.ok(agentsMd.includes('docs/ARCHITECTURE.md'), 'AGENTS.md 必须指向 docs/ARCHITECTURE.md');
+  assert.ok(agentsMd.includes('docs/DEVELOPMENT.md'), 'AGENTS.md 必须指向 docs/DEVELOPMENT.md');
+  assert.ok(readmeMd.includes('docs/DEVELOPMENT.md'), 'README.md 必须指向 docs/DEVELOPMENT.md');
+
+  const devDoc = readFileSync(join(ROOT, 'docs/DEVELOPMENT.md'), 'utf8');
+  for (const requiredRef of ['.agents/hooks.json', '.github/workflows/ci.yml', 'scripts/run-gates.mjs']) {
+    assert.ok(devDoc.includes(requiredRef), `docs/DEVELOPMENT.md 必须说明 ${requiredRef}`);
+  }
+  for (const gate of resolveModeGates('check', ROOT)) {
+    assert.ok(devDoc.includes(`\`${gate.id}\``), `docs/DEVELOPMENT.md 必须记录门禁 \`${gate.id}\``);
+  }
 
   const hooksCfg = JSON.parse(readFileSync(join(ROOT, '.agents/hooks.json'), 'utf8'));
   const cmd = hooksCfg?.['harness-safety-guard']?.PreToolUse?.[0]?.hooks?.[0]?.command;
@@ -366,4 +378,58 @@ test('反例自测：guard-tool 钩子必须拦截各类危险命令与路径、
     assert.equal(res.status, 0);
     assert.equal(JSON.parse(res.stdout).decision, 'deny');
   }
+});
+
+test('反例自测：check-provisional 必须拦截超期/缺日期/缺理由，放行未过期与长期豁免，并忽略文档示例', () => {
+  // 用变量拼接 token，避免本测试源码被 provisional 门禁自扫描误报。
+  const P = 'provisional';
+  const today = new Date('2026-12-01T00:00:00Z');
+  const scan = (content, rel = 'src/app/x.mjs') => findProvisionalViolations(rel, content, today);
+  const rules = (content, rel) => scan(content, rel).map((v) => v.rule);
+
+  // 超期（since+15 天已过）必红；未过期与恰好到期当天放行。
+  assert.deepEqual(rules(`${P}(since=2026-11-01): 旧暂行\n`), ['provisional-expired']);
+  assert.deepEqual(rules(`${P}(since=2026-11-25): 新暂行\n`), []);
+  assert.deepEqual(rules(`${P}(since=2026-11-16): 恰好到期当天\n`), []);
+
+  // 缺 since / 缺理由 / 非法日历日期 / 非法 ttl 必红。
+  assert.deepEqual(rules(`${P}(foo): 理由\n`), ['provisional-missing-since']);
+  assert.deepEqual(rules(`${P}(since=2026-11-25)\n`), ['provisional-no-reason']);
+  assert.deepEqual(rules(`${P}(since=2026-02-30): 理由\n`), ['provisional-bad-since']);
+  assert.deepEqual(rules(`${P}(since=2026-11-25, ttl=0): 理由\n`), ['provisional-bad-ttl']);
+
+  // ttl 覆盖默认窗口；long-term 带理由放行、缺理由必红。
+  assert.deepEqual(rules(`${P}(since=2026-11-01, ttl=60): 理由\n`), []);
+  assert.deepEqual(rules(`${P}(long-term): 等上游修复，ETA 未知\n`), []);
+  assert.deepEqual(rules(`${P}(long-term)\n`), ['provisional-no-reason']);
+
+  // 硬化反例：同行多标记不吞后续、long-term 严格匹配、负数 ttl 必红。
+  assert.deepEqual(rules(`${P}(since=2026-11-25): 新 ${P}(since=2026-11-01): 旧\n`), ['provisional-expired']);
+  assert.deepEqual(rules(`${P}(long-term-forever): 理由\n`), ['provisional-missing-since']);
+  assert.deepEqual(rules(`${P}(since=2026-11-25, ttl=-5): 理由\n`), ['provisional-bad-ttl']);
+
+  // harness-fixture 逃生口仅限 tests/architecture/，其它目录不豁免。
+  const expiredFixture = `${P}(since=2026-11-01): 旧 // harness-fixture\n`;
+  assert.deepEqual(rules(expiredFixture, 'tests/architecture/fake.test.mjs'), []);
+  assert.deepEqual(rules(expiredFixture, 'tests/unit/fake.test.mjs'), ['provisional-expired']);
+
+  // Markdown 围栏与行内代码里的格式示例必须被忽略，围栏外的真实标记仍要拦。
+  const md = [
+    '说明文字',
+    '```js',
+    `${P}(since=2026-11-01): 围栏内示例`,
+    '```',
+    `行内 \`${P}(since=2026-11-01): 示例\` 忽略`,
+    `${P}(since=2026-11-01): 围栏外真实超期`,
+  ].join('\n') + '\n';
+  assert.deepEqual(rules(md, 'docs/x.md'), ['provisional-expired']);
+
+  // 整目录扫描：空目录放行；含超期标记的文件必红。
+  withTempDir((dir) => {
+    assert.equal(checkProvisional(dir, { today }).violations.length, 0);
+    writeFileSync(join(dir, 'a.mjs'), `// ${P}(since=2026-11-01): 旧\n`);
+    const res = checkProvisional(dir, { today });
+    assert.equal(res.violations.length, 1);
+    assert.equal(res.violations[0].rule, 'provisional-expired');
+  });
 });

@@ -17,6 +17,7 @@
     "check:tests": "node scripts/check-test-patterns.mjs",
     "check:hygiene": "node scripts/check-file-hygiene.mjs --check",
     "fix:hygiene": "node scripts/check-file-hygiene.mjs --fix",
+    "check:provisional": "node scripts/check-provisional.mjs",
     "check:contract": "node scripts/check-contract-touch.mjs",
     "test": "node scripts/run-gates.mjs --test unit,boundary,architecture",
     "test:unit": "node scripts/run-gates.mjs --test unit",
