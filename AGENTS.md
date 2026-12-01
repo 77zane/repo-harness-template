@@ -27,4 +27,4 @@
 ## 文档写作与预算维护
 
 - **活文档纪律**：只写当前已生效事实（临时权宜做法须打 `provisional` 标记注明日期与理由，格式见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)，勿混入核心红线）；禁止跨文档重复陈述规则（改用相对链接），不留 `WIP/TODO`、流水账或通用语言教程；相对链接与源码锚点由门禁自动校验。
-- **文档预算与准入**：本文件、`docs/ARCHITECTURE.md` 与 `docs/DEVELOPMENT.md` 均受 [scripts/doc-budgets.manifest.json](scripts/doc-budgets.manifest.json) 硬预算保护。新增 CI/门禁的完整说明默认归口 `docs/DEVELOPMENT.md`，不往本文件堆砌；本文件仅保留 AI 动手前必须提前知道的全局底线与触发开关，任一文档超限时优先精简、下沉或按专题拆分为更细文档。
+- **文档预算与准入**：本文件、`docs/ARCHITECTURE.md` 与 `docs/DEVELOPMENT.md` 均受 [scripts/doc-budgets.manifest.json](scripts/doc-budgets.manifest.json) 硬预算保护。新增 CI/门禁的完整说明默认归口 `docs/DEVELOPMENT.md`，不往本文件堆砌；本文件仅保留 AI 动手前必须提前知道的全局底线与触发开关，遇高成本踩坑或反复纠正时在汇报结尾主动建议是否沉淀为门禁或入口规则（未经确认不擅自扩写本文件），任一文档超限时优先精简、下沉或按专题拆分为更细文档。
