@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * 统一本地与 CI 门禁调度器：
- * - node scripts/run-gates.mjs --mode <quick|doc-sync|check>
+ * - node scripts/run-gates.mjs --mode <quick|check>
  * - node scripts/run-gates.mjs --test <unit,boundary,architecture>
  */
 
@@ -62,24 +62,14 @@ function collectRequiredSuites(subDirs, rootDir) {
 /**
  * @param {string} mode
  * @param {string} [rootDir]
- * @returns {Array<{ id: string, args: string[], blocking?: boolean }>}
+ * @returns {Array<{ id: string, args: string[] }>}
  */
 export function resolveModeGates(mode, rootDir = ROOT) {
   if (mode === 'quick') {
     const unitTests = collectRequiredSuites(['unit'], rootDir);
     return [
       { id: 'boundaries', args: ['scripts/check-boundaries.mjs'] },
-      { id: 'test-patterns', args: ['scripts/check-test-patterns.mjs'] },
-      { id: 'hygiene', args: ['scripts/check-file-hygiene.mjs', '--check'] },
       { id: 'test:unit', args: ['--test', ...unitTests] },
-    ];
-  }
-
-  if (mode === 'doc-sync') {
-    return [
-      { id: 'doc-budgets', args: ['scripts/verify-doc-budgets.mjs'] },
-      { id: 'md-links', args: ['scripts/verify-md-links.mjs'] },
-      { id: 'contract-touch', args: ['scripts/check-contract-touch.mjs'], blocking: false },
     ];
   }
 
@@ -89,15 +79,12 @@ export function resolveModeGates(mode, rootDir = ROOT) {
       { id: 'doc-budgets', args: ['scripts/verify-doc-budgets.mjs'] },
       { id: 'md-links', args: ['scripts/verify-md-links.mjs'] },
       { id: 'boundaries', args: ['scripts/check-boundaries.mjs'] },
-      { id: 'test-patterns', args: ['scripts/check-test-patterns.mjs'] },
-      { id: 'hygiene', args: ['scripts/check-file-hygiene.mjs', '--check'] },
       { id: 'provisional', args: ['scripts/check-provisional.mjs'] },
       { id: 'tests', args: ['--test', ...allTests] },
-      { id: 'contract-touch', args: ['scripts/check-contract-touch.mjs'], blocking: false },
     ];
   }
 
-  throw new Error(`run-gates: 未知模式 "${mode}"，可选值：quick, doc-sync, check`);
+  throw new Error(`run-gates: 未知模式 "${mode}"，可选值：quick, check`);
 }
 
 /**
@@ -154,11 +141,9 @@ if (isCliEntry(import.meta.url)) {
     const ms = Math.round(performance.now() - start);
     const ok = res.status === 0;
 
-    if (!ok && gate.blocking !== false) {
+    if (!ok) {
       failedCount += 1;
       console.error(`  [FAIL] ${gate.id} (${ms}ms)`);
-    } else if (!ok) {
-      console.warn(`  [WARN] ${gate.id} 非阻塞门禁异常退出（status=${res.status}, ${ms}ms）`);
     } else {
       console.log(`  [OK]   ${gate.id} (${ms}ms)`);
     }

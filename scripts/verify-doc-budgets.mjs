@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 强制校验常驻文档的中英混合有效词字数（maxUnits）与规范化 LF UTF-8 字节数（maxBytes）预算。
+ * 强制校验受管核心文档的中英混合有效词字数（maxUnits）与规范化 LF UTF-8 字节数（maxBytes）预算。
  * 清单配置见 scripts/doc-budgets.manifest.json。
  * 用法：node scripts/verify-doc-budgets.mjs [--list]
  */
@@ -79,12 +79,12 @@ export function checkDocBudgets(rootDir = ROOT) {
 
     if (overUnits) {
       failures.push(
-        `${relPath}: 有效词字数 ${units} 超出上限 ${limits.maxUnits} —— 请按 AGENTS.md 预算规则将细节下沉或精简`,
+        `${relPath}: 有效词字数 ${units} 超出上限 ${limits.maxUnits} —— 请精简、将细节下沉或按专题拆分为更细文档`,
       );
     }
     if (overBytes) {
       failures.push(
-        `${relPath}: 字节数 ${bytes} 超出上限 ${limits.maxBytes} —— 请按 AGENTS.md 预算规则将细节下沉或精简`,
+        `${relPath}: 字节数 ${bytes} 超出上限 ${limits.maxBytes} —— 请精简、将细节下沉或按专题拆分为更细文档`,
       );
     }
   }
@@ -119,5 +119,5 @@ if (isCliEntry(import.meta.url)) {
     process.exit(1);
   }
 
-  console.log(`PASS verify-doc-budgets（${rows.length} 份常驻文档均在预算上限内）`);
+  console.log(`PASS verify-doc-budgets（${rows.length} 份核心文档均在预算上限内）`);
 }

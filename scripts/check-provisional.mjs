@@ -17,11 +17,11 @@ const DEFAULT_PROVISIONAL_TTL_DAYS = 15;
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'coverage', '.scratch']);
 const LOCAL_PRIVATE_RE =
   /(?:^|\/)(?:\.env(?!\.example$)(?:\.[^/]+)?|AGENTS\.override\.md|HANDOFF\.md|[^/]+\.local\.[^/]+|[^/]+\.log)$/i;
-// 拼接 token 防止本脚本扫描自身源码时误报（与 check-file-hygiene 拆冲突符同一手法）。
+// 拼接 token 防止本脚本扫描自身源码时误报。
 // 只捕获括号参数，理由取"本标记到下一标记之间"的文本，避免同行多标记时贪婪吞掉后续标记。
 const MARKER_RE = new RegExp('provisional' + '\\(([^)]*)\\)', 'g');
 const SINCE_RE = /since=(\d{4}-\d{2}-\d{2})/;
-const TTL_RE = /\bttl=(-?\d+)/;
+const TTL_RE = /\bttl=([^\s,]*)/;
 const DAY_MS = 86400000;
 
 /**
@@ -191,7 +191,8 @@ export function findProvisionalViolations(relPath, content, today = new Date()) 
       let ttl = DEFAULT_PROVISIONAL_TTL_DAYS;
       const ttlMatch = TTL_RE.exec(inner);
       if (ttlMatch) {
-        ttl = Number(ttlMatch[1]);
+        const rawTtl = ttlMatch[1];
+        ttl = /^\d+$/.test(rawTtl) ? Number(rawTtl) : Number.NaN;
         if (!Number.isSafeInteger(ttl) || ttl <= 0) {
           violations.push(violation(normalized, lineNo, 'provisional-bad-ttl', 'ttl 必须为正整数'));
           return;

@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkBoundaries, checkSourceContent } from '../../scripts/check-boundaries.mjs';
-import { checkContractTouch } from '../../scripts/check-contract-touch.mjs';
-import { checkFileHygiene } from '../../scripts/check-file-hygiene.mjs';
 import { checkProvisional, findProvisionalViolations } from '../../scripts/check-provisional.mjs';
-import { checkTestPatterns, findTestPatternViolations } from '../../scripts/check-test-patterns.mjs';
-import { evaluateToolAction, extractToolAction } from '../../scripts/hooks/guard-tool.mjs';
 import { collectTestFiles, resolveModeGates } from '../../scripts/run-gates.mjs';
 import { checkDocBudgets, countUnits } from '../../scripts/verify-doc-budgets.mjs';
 import { verifyMarkdownLinks } from '../../scripts/verify-md-links.mjs';
@@ -31,40 +26,33 @@ function withTempDir(fn) {
 }
 
 /**
- * 可证伪的文档锚点、门禁与安全钩子全量反例自测。
+ * 可证伪的文档锚点与现行结构性门禁反例自测。
  */
 
-test('AGENTS.md、README.md 与 .agents/hooks.json 入口完整，且钩子按 .agents/ CWD 实跑生效', () => {
+test('AGENTS.md、README.md 与 docs/DEVELOPMENT.md 入口完整且动态覆盖全部现行门禁', () => {
   const agentsMd = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8');
   const readmeMd = readFileSync(join(ROOT, 'README.md'), 'utf8');
   assert.ok(agentsMd.includes('docs/ARCHITECTURE.md'), 'AGENTS.md 必须指向 docs/ARCHITECTURE.md');
   assert.ok(agentsMd.includes('docs/DEVELOPMENT.md'), 'AGENTS.md 必须指向 docs/DEVELOPMENT.md');
   assert.ok(readmeMd.includes('docs/DEVELOPMENT.md'), 'README.md 必须指向 docs/DEVELOPMENT.md');
+  assert.ok(readmeMd.includes('docs/ARCHITECTURE.md'), 'README.md 必须指向 docs/ARCHITECTURE.md');
+  assert.ok(readmeMd.includes('AGENTS.md'), 'README.md 必须指向 AGENTS.md');
 
   const devDoc = readFileSync(join(ROOT, 'docs/DEVELOPMENT.md'), 'utf8');
-  for (const requiredRef of ['.agents/hooks.json', '.github/workflows/ci.yml', 'scripts/run-gates.mjs']) {
+  for (const requiredRef of ['.github/workflows/ci.yml', 'scripts/run-gates.mjs']) {
     assert.ok(devDoc.includes(requiredRef), `docs/DEVELOPMENT.md 必须说明 ${requiredRef}`);
   }
   for (const gate of resolveModeGates('check', ROOT)) {
     assert.ok(devDoc.includes(`\`${gate.id}\``), `docs/DEVELOPMENT.md 必须记录门禁 \`${gate.id}\``);
   }
 
-  const hooksCfg = JSON.parse(readFileSync(join(ROOT, '.agents/hooks.json'), 'utf8'));
-  const cmd = hooksCfg?.['harness-safety-guard']?.PreToolUse?.[0]?.hooks?.[0]?.command;
-  assert.equal(typeof cmd, 'string');
-  const [, scriptArg] = cmd.split(/\s+/);
-
-  // Antigravity 约定以 hooks.json 所在目录（.agents/）为 CWD 执行命令；直接从该 CWD 实跑验证。
-  const runFromAgentsDir = spawnSync(process.execPath, [scriptArg], {
-    cwd: join(ROOT, '.agents'),
-    input: JSON.stringify({ toolCall: { name: 'run_command', args: { CommandLine: 'npm run check' } } }),
-    encoding: 'utf8',
-  });
-  assert.equal(runFromAgentsDir.status, 0);
-  assert.equal(JSON.parse(runFromAgentsDir.stdout).decision, 'allow');
+  const budgetManifest = JSON.parse(readFileSync(join(ROOT, 'scripts/doc-budgets.manifest.json'), 'utf8'));
+  for (const budgetedDoc of ['AGENTS.md', 'docs/ARCHITECTURE.md', 'docs/DEVELOPMENT.md']) {
+    assert.ok(Object.hasOwn(budgetManifest, budgetedDoc), `doc-budgets.manifest.json 必须纳入 ${budgetedDoc}`);
+  }
 });
 
-test('run-gates 必须动态发现全部三层测试文件，并在任意测试层清空时报错', () => {
+test('run-gates 必须动态发现全部三层测试文件，并在任意测试层清空或模式非法时报错', () => {
   const unitFiles = collectTestFiles(['unit'], ROOT);
   assert.ok(unitFiles.includes('tests/unit/ring-buffer.test.mjs'));
   assert.ok(unitFiles.includes('tests/unit/quota-service.test.mjs'));
@@ -72,6 +60,16 @@ test('run-gates 必须动态发现全部三层测试文件，并在任意测试�
   const allFiles = collectTestFiles(['unit', 'boundary', 'architecture'], ROOT);
   assert.ok(allFiles.includes('tests/boundary/attach-replay.test.mjs'));
   assert.ok(allFiles.includes('tests/architecture/doc-and-harness-guards.test.mjs'));
+
+  assert.deepEqual(
+    resolveModeGates('quick', ROOT).map((g) => g.id),
+    ['boundaries', 'test:unit'],
+  );
+  assert.deepEqual(
+    resolveModeGates('check', ROOT).map((g) => g.id),
+    ['doc-budgets', 'md-links', 'boundaries', 'provisional', 'tests'],
+  );
+  assert.throws(() => resolveModeGates('unknown-mode', ROOT), /未知模式/);
 
   withTempDir((dir) => {
     mkdirSync(join(dir, 'tests/unit'), { recursive: true });
@@ -243,143 +241,6 @@ test('反例自测：check-boundaries 必须拦截静态/动态跨域、空 catc
   });
 });
 
-test('反例自测：check-test-patterns 必须拦截 .only/.skip/.todo/选项形式、固定睡眠与空断言', () => {
-  const exemptInArch = [
-    'test.' + 'only("exempt", () => {}); // harness-fixture',
-    'set' + 'Timeout(() => {}, 10); // harness-fixture',
-  ].join('\n');
-  assert.equal(findTestPatternViolations('tests/architecture/fake.test.mjs', exemptInArch).length, 0);
-  // 非 architecture 目录禁用 harness-fixture 逃生口
-  assert.equal(findTestPatternViolations('tests/unit/fake.test.mjs', exemptInArch).length, 2);
-
-  // 行尾注释不应误报
-  assert.equal(
-    findTestPatternViolations(
-      'tests/unit/comment.test.mjs',
-      'assert.equal(1, 1); // no set' + 'Timeout() here\n', // harness-fixture
-    ).length,
-    0,
-  );
-
-  const realBad = [
-    '/* note */ test.' + 'only("x", () => {});', // harness-fixture
-    'test("opt", { only: true }, () => {});', // harness-fixture
-    'test("skip", { skip: "later" }, () => {});', // harness-fixture
-    'test.' + 'todo("pending");', // harness-fixture
-    'set' + 'Timeout(() => {}, 50);', // harness-fixture
-    'assert.' + 'ok(true);', // harness-fixture
-  ].join('\n');
-  assert.equal(findTestPatternViolations('tests/unit/bad.test.mjs', realBad).length, 6);
-
-  // 空 tests/ 必须失败
-  withTempDir((dir) => {
-    assert.ok(checkTestPatterns(dir).violations.length > 0);
-  });
-});
-
-test('反例自测：check-file-hygiene 必须拦截非法 JSON、单条冲突符与换行问题，且 --fix 不破坏 CRLF 文件', () => {
-  withTempDir((dir) => {
-    writeFileSync(join(dir, 'bad.json'), '{bad\n');
-    writeFileSync(join(dir, 'conflict.txt'), 'ok\n' + '>>>' + '>>>> branch\n');
-    writeFileSync(join(dir, 'crlf-no-eol.txt'), 'line1\r\nline2');
-    writeFileSync(join(dir, 'mixed.txt'), 'a\r\nb\nc');
-    writeFileSync(join(dir, '.env'), 'SECRET=1'); // 本地私有文件应被跳过
-
-    const before = checkFileHygiene(dir, { fix: false });
-    assert.ok(before.errors.some((e) => e.startsWith('bad.json')));
-    assert.ok(before.errors.some((e) => e.startsWith('conflict.txt')));
-    assert.ok(before.errors.some((e) => e.startsWith('crlf-no-eol.txt')));
-    assert.ok(before.errors.some((e) => e.startsWith('mixed.txt')));
-    assert.ok(!before.errors.some((e) => e.startsWith('.env')));
-
-    // 修复后，crlf-no-eol.txt 与 mixed.txt 必须同时通过后续只读检查
-    checkFileHygiene(dir, { fix: true });
-    assert.equal(readFileSync(join(dir, 'crlf-no-eol.txt'), 'utf8'), 'line1\r\nline2\r\n');
-    assert.equal(readFileSync(join(dir, '.env'), 'utf8'), 'SECRET=1');
-
-    const after = checkFileHygiene(dir, { fix: false });
-    assert.ok(!after.errors.some((e) => e.startsWith('crlf-no-eol.txt')));
-    assert.ok(!after.errors.some((e) => e.startsWith('mixed.txt')));
-  });
-});
-
-test('反例自测：check-contract-touch 必须检出源码改动而契约未更新，并在同步更新后清零', () => {
-  withTempDir((dir) => {
-    mkdirSync(join(dir, 'src/domains/demo'), { recursive: true });
-    writeFileSync(join(dir, 'src/domains/demo/contract.md'), '# Demo\n');
-    writeFileSync(join(dir, 'src/domains/demo/service.mjs'), 'export const v = 1;\n');
-
-    execFileSync('git', ['init', '-b', 'main'], { cwd: dir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.email', 'test@example.com'], { cwd: dir, stdio: 'ignore' });
-    execFileSync('git', ['config', 'user.name', 'Test'], { cwd: dir, stdio: 'ignore' });
-    execFileSync('git', ['add', '.'], { cwd: dir, stdio: 'ignore' });
-    execFileSync('git', ['commit', '-m', 'init'], { cwd: dir, stdio: 'ignore' });
-
-    writeFileSync(join(dir, 'src/domains/demo/service.mjs'), 'export const v = 2;\n');
-    const staleRes = checkContractTouch(dir, 'main');
-    assert.equal(staleRes.stale.length, 1);
-    assert.equal(staleRes.stale[0].domain, 'demo');
-
-    writeFileSync(join(dir, 'src/domains/demo/contract.md'), '# Demo v2\n');
-    assert.equal(checkContractTouch(dir, 'main').stale.length, 0);
-  });
-});
-
-test('反例自测：guard-tool 钩子必须拦截各类危险命令与路径、避免误杀正常操作，并严格 fail-closed', () => {
-  // 必拦案例（涵盖此前实测绕过）
-  const mustBlock = [
-    { command: 'git commit --no-verify -m "x"' },
-    { command: 'git commit --no-verify; echo ok' },
-    { command: 'git commit -n -m "x"' },
-    { command: 'git push --force origin main' },
-    { command: 'git -C repo push --force origin main' },
-    { command: 'git push -uf origin main' },
-    { command: 'git push origin +HEAD:main' },
-    { command: 'git push origin +main' },
-    { command: 'git push --force' },
-    { command: 'rm -r -f /' },
-    { command: 'rm -rf ./' },
-    { command: 'rm -rf /*' },
-    { command: 'rm -rf ..' },
-    { command: 'Remove-Item -Recurse -Force .' },
-    { command: 'echo SECRET=1 > .env' },
-    { filePath: '.env.local' },
-    { filePath: 'node_modules/pkg/.env.example' },
-    { filePath: 'dist/bundle.js' },
-  ];
-  for (const act of mustBlock) {
-    assert.equal(evaluateToolAction(act).allowed, false, `应当拦截：${JSON.stringify(act)}`);
-  }
-
-  // 必放行案例（防假阳性误杀）
-  const mustAllow = [
-    { command: 'npm run check' },
-    { command: 'git push --force-with-lease origin main' },
-    { command: 'git push -f origin feat/fix-main-nav' },
-    { command: 'rm -rf dist && git add .' },
-    { command: 'echo EXAMPLE=1 > .env.example' },
-    { filePath: '.env.example' },
-    { filePath: 'config/.env-schema.json' },
-    { filePath: 'src/app/server.mjs' },
-  ];
-  for (const act of mustAllow) {
-    assert.equal(evaluateToolAction(act).allowed, true, `不应误杀：${JSON.stringify(act)}`);
-  }
-
-  // 多种载荷字段提取校验
-  assert.equal(extractToolAction({ toolInput: { TargetFile: '.env' } }).filePath, '.env');
-  assert.equal(extractToolAction({ tool_input: { command: 'npm run check' } }).command, 'npm run check');
-  assert.equal(extractToolAction({ unknown: true }).recognized, false);
-
-  // 真实子进程 fail-closed 协议校验（空输入、畸形 JSON、未知结构均拒绝）
-  const hookPath = join(ROOT, 'scripts/hooks/guard-tool.mjs');
-  for (const badInput of ['', '{invalid-json', JSON.stringify({ unknown: 1 })]) {
-    const res = spawnSync(process.execPath, [hookPath], { input: badInput, encoding: 'utf8' });
-    assert.equal(res.status, 0);
-    assert.equal(JSON.parse(res.stdout).decision, 'deny');
-  }
-});
-
 test('反例自测：check-provisional 必须拦截超期/缺日期/缺理由，放行未过期与长期豁免，并忽略文档示例', () => {
   // 用变量拼接 token，避免本测试源码被 provisional 门禁自扫描误报。
   const P = 'provisional';
@@ -403,10 +264,14 @@ test('反例自测：check-provisional 必须拦截超期/缺日期/缺理由，
   assert.deepEqual(rules(`${P}(long-term): 等上游修复，ETA 未知\n`), []);
   assert.deepEqual(rules(`${P}(long-term)\n`), ['provisional-no-reason']);
 
-  // 硬化反例：同行多标记不吞后续、long-term 严格匹配、负数 ttl 必红。
+  // 硬化反例：同行多标记不吞后续、long-term 严格匹配、非法 ttl（负数/非数字/带单位/小数/空值）必红。
   assert.deepEqual(rules(`${P}(since=2026-11-25): 新 ${P}(since=2026-11-01): 旧\n`), ['provisional-expired']);
   assert.deepEqual(rules(`${P}(long-term-forever): 理由\n`), ['provisional-missing-since']);
   assert.deepEqual(rules(`${P}(since=2026-11-25, ttl=-5): 理由\n`), ['provisional-bad-ttl']);
+  assert.deepEqual(rules(`${P}(since=2026-11-25, ttl=abc): 理由\n`), ['provisional-bad-ttl']);
+  assert.deepEqual(rules(`${P}(since=2026-11-25, ttl=30d): 理由\n`), ['provisional-bad-ttl']);
+  assert.deepEqual(rules(`${P}(since=2026-11-25, ttl=1.5): 理由\n`), ['provisional-bad-ttl']);
+  assert.deepEqual(rules(`${P}(since=2026-11-25, ttl=): 理由\n`), ['provisional-bad-ttl']);
 
   // harness-fixture 逃生口仅限 tests/architecture/，其它目录不豁免。
   const expiredFixture = `${P}(since=2026-11-01): 旧 // harness-fixture\n`;

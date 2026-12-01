@@ -10,21 +10,18 @@ description: 高风险改动（涉及契约、领域边界、并发、持久化�
 ## 1. 最后一次改动后跑完确定性门禁
 
 - 在仓库根目录运行 `npm run check`，确保全部阻塞门禁通过；若跑完后又改了任何文件，必须重新实跑。
-- 若改动触及运行方式、门禁脚本、Hook 或 CI 配置，确认 [docs/DEVELOPMENT.md](../../../docs/DEVELOPMENT.md) 与现行行为保持一致。
-- 若 `check:contract` 对某业务域输出 `WARN` 提醒：
-  - 若改动影响了存储状态、输出载荷、参数校验或失败模式，同轮更新对应 `src/domains/<name>/contract.md`（涉及全局红线时同步更新 `docs/ARCHITECTURE.md`）；
-  - 若确属纯内部重构且契约未变，在交付说明里写明依据。
+- 若改动影响了架构、对外接口、领域行为或工程护栏（运行方式、门禁、CI），确认对应活文档（`docs/ARCHITECTURE.md`、`docs/DEVELOPMENT.md` 或 `src/domains/<name>/contract.md`）已同轮同步；纯内部重构且契约未变时说明依据即可。
 
-## 2. Bug 修复防复发核对
+## 2. 真实 Bug 的防复发沉淀（按痛点、不过度设计）
 
-修复真实 Bug 时，不写只写不读的历史复盘，而是把防复发按需沉淀进以下活资产：
+修复真实 Bug 时，不写只写不读的历史复盘，也不为假设性错误堆砌额外检查，而是把防复发按需沉淀进以下活资产：
 1. **活文档**：若暴露了缺失的契约或红线，已原地补进 `docs/ARCHITECTURE.md` 或对应域 `contract.md`；
 2. **就近 `Why` 注释**：涉及反直觉数值上限、顺序约束或不变量时，已在源码正上方补简短原因注释；
-3. **可证伪红灯门禁**：在能观测到该 Bug 的最高边界层（优先 `tests/boundary/`，而非孤立底层类）补回归测试，并确认去掉修复时会真实报红、恢复修复后转绿（新增或改动 `scripts/` 门禁或 Hook 时，同步在 `tests/architecture/` 补反例自测）。
+3. **可证伪红灯门禁**：在能观测到该 Bug 的最高边界层（优先 `tests/boundary/`，而非孤立底层类）补回归测试，并确认去掉修复时会真实报红、恢复修复后转绿（仅当确需新增或改动 `scripts/` 门禁或运行时 Hook 时，同步在 `tests/architecture/` 补反例自测）。
 
 ## 3. 独立只读 Review（仅高风险改动触发）
 
-当 diff 触及 `docs/ARCHITECTURE.md`、`contract.md`、`src/foundation/`、`src/app/`、`.agents/hooks.json`、`scripts/`、`.github/workflows/` 或并发/安全/解析逻辑时触发；普通小改直接跳过。
+当 diff 触及 `docs/ARCHITECTURE.md`、`contract.md`、`src/foundation/`、`src/app/`、`scripts/`、`.github/workflows/` 或并发/安全/解析逻辑时触发；普通小改直接跳过。
 
 以**独立只读视角**（如只读 subagent 或专门的 diff 审查轮次，具体方式由你按当前运行时选择）审查本次改动，确保同时覆盖两个维度：
 

@@ -6,5 +6,9 @@
   "docs/ARCHITECTURE.md": {
     "maxUnits": 1200,
     "maxBytes": 5000
+  },
+  "docs/DEVELOPMENT.md": {
+    "maxUnits": 3000,
+    "maxBytes": 14000
   }
 }
