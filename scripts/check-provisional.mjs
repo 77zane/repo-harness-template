@@ -17,11 +17,12 @@ const DEFAULT_PROVISIONAL_TTL_DAYS = 15;
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'coverage', '.scratch']);
 const LOCAL_PRIVATE_RE =
   /(?:^|\/)(?:\.env(?!\.example$)(?:\.[^/]+)?|AGENTS\.override\.md|HANDOFF\.md|[^/]+\.local\.[^/]+|[^/]+\.log)$/i;
-// 拼接 token 防止本脚本扫描自身源码时误报。
+// 拼接 token 防止本脚本扫描自身源码时误报；前缀边界排除 foo_provisional() 类函数名。
 // 只捕获括号参数，理由取"本标记到下一标记之间"的文本，避免同行多标记时贪婪吞掉后续标记。
-const MARKER_RE = new RegExp('provisional' + '\\(([^)]*)\\)', 'g');
-const SINCE_RE = /since=(\d{4}-\d{2}-\d{2})/;
+const MARKER_RE = new RegExp('(?<![A-Za-z0-9_])' + 'provisional' + '\\(([^)]*)\\)', 'g');
+const SINCE_RE = /\bsince=([^\s,]*)/;
 const TTL_RE = /\bttl=([^\s,]*)/;
+const TRAILING_COMMENT_CLOSE_RE = /(?:\*\/|-->)\s*$/;
 const DAY_MS = 86400000;
 
 /**
@@ -146,7 +147,7 @@ function violation(file, line, rule, hint) {
  */
 export function findProvisionalViolations(relPath, content, today = new Date()) {
   const normalized = relPath.replace(/\\/g, '/');
-  const text = normalized.endsWith('.md') ? stripMdCode(content) : content;
+  const text = normalized.toLowerCase().endsWith('.md') ? stripMdCode(content) : content;
   const allowFixture = normalized.startsWith('tests/architecture/');
   const lines = text.split(/\r?\n/);
   const rawLines = content.split(/\r?\n/);
@@ -162,8 +163,8 @@ export function findProvisionalViolations(relPath, content, today = new Date()) 
     matches.forEach((mm, k) => {
       const inner = mm[1].trim();
       const segEnd = k + 1 < matches.length ? matches[k + 1].index : line.length;
-      let reason = line.slice(mm.index + mm[0].length, segEnd).trim();
-      if (reason.startsWith(':')) reason = reason.slice(1).trim();
+      let reason = line.slice(mm.index + mm[0].length, segEnd).trim().replace(TRAILING_COMMENT_CLOSE_RE, '').trim();
+      if (reason.startsWith(':') || reason.startsWith('：')) reason = reason.slice(1).trim();
       const lineNo = idx + 1;
 
       if (inner === 'long-term') {

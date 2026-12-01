@@ -19,11 +19,11 @@ description: 高风险改动（涉及契约、领域边界、并发、持久化�
 2. **就近 `Why` 注释**：涉及反直觉数值上限、顺序约束或不变量时，已在源码正上方补简短原因注释；
 3. **可证伪红灯门禁**：在能观测到该 Bug 的最高边界层（优先 `tests/boundary/`，而非孤立底层类）补回归测试，并确认去掉修复时会真实报红、恢复修复后转绿（仅当确需新增或改动 `scripts/` 门禁或运行时 Hook 时，同步在 `tests/architecture/` 补反例自测）。
 
-## 3. 独立只读 Review（仅高风险改动触发）
+## 3. 独立只读 Review（禁止自动启动，每次须人工确认）
 
-当 diff 触及 `docs/ARCHITECTURE.md`、`contract.md`、`src/foundation/`、`src/app/`、`scripts/`、`.github/workflows/` 或并发/安全/解析逻辑时触发；普通小改直接跳过。
+**严禁自动启动独立只读 Review（包括自动拉起 Review 子 Agent）。** 当 diff 触及 `docs/ARCHITECTURE.md`、`contract.md`、`src/foundation/`、`src/app/`、`scripts/`、`.github/workflows/` 或并发/安全/解析逻辑时，先向用户说明涉及的高风险范围并询问是否启用，**仅在收到人工明确确认后再启动**（普通小改直接跳过）。
 
-以**独立只读视角**（如只读 subagent 或专门的 diff 审查轮次，具体方式由你按当前运行时选择）审查本次改动，确保同时覆盖两个维度：
+获得确认后，以**独立只读视角**（如只读 subagent 或专门的 diff 审查轮次，具体方式由你按当前运行时选择）审查本次改动，确保同时覆盖两个维度：
 
 1. **业务契约维度**：
    - 是否违背了 `docs/ARCHITECTURE.md` 或所属 `contract.md` 中的红线？

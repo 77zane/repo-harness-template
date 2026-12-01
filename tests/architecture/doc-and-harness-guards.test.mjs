@@ -264,9 +264,14 @@ test('反例自测：check-provisional 必须拦截超期/缺日期/缺理由，
   assert.deepEqual(rules(`${P}(long-term): 等上游修复，ETA 未知\n`), []);
   assert.deepEqual(rules(`${P}(long-term)\n`), ['provisional-no-reason']);
 
-  // 硬化反例：同行多标记不吞后续、long-term 严格匹配、非法 ttl（负数/非数字/带单位/小数/空值）必红。
+  // 硬化反例：同行多标记不吞后续、long-term 严格匹配、非法 since/ttl 及注释尾符/空理由必红，不误报函数名后缀。
   assert.deepEqual(rules(`${P}(since=2026-11-25): 新 ${P}(since=2026-11-01): 旧\n`), ['provisional-expired']);
   assert.deepEqual(rules(`${P}(long-term-forever): 理由\n`), ['provisional-missing-since']);
+  assert.deepEqual(rules(`${P}(mysince=2026-11-25): 理由\n`), ['provisional-missing-since']);
+  assert.deepEqual(rules(`${P}(since=2026-11-259): 理由\n`), ['provisional-bad-since']);
+  assert.deepEqual(rules(`/* ${P}(since=2026-11-25) */\n`), ['provisional-no-reason']);
+  assert.deepEqual(rules(`<!-- ${P}(long-term) -->\n`), ['provisional-no-reason']);
+  assert.deepEqual(rules(`function check_${P}(x) {}\n`), []);
   assert.deepEqual(rules(`${P}(since=2026-11-25, ttl=-5): 理由\n`), ['provisional-bad-ttl']);
   assert.deepEqual(rules(`${P}(since=2026-11-25, ttl=abc): 理由\n`), ['provisional-bad-ttl']);
   assert.deepEqual(rules(`${P}(since=2026-11-25, ttl=30d): 理由\n`), ['provisional-bad-ttl']);

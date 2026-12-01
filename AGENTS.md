@@ -21,7 +21,7 @@
 3. **测试钉住外部可观测边界**：用户/协议可见行为必须通过真实装配入口测（`tests/boundary/`），不得只测孤立底层类；新增或改动 `scripts/` 门禁或文档锚点时，同步在 `tests/architecture/` 补反例自测。修 Bug 必先**证伪红灯**。
 4. **注释只写就近 `Why`**：在反直觉常量、顺序约束或不变量旁写 1–2 行原因；禁止写历史流水账或复述代码。
 5. **活文档同轮同步 & 痛点驱动演进**：改动架构、接口、行为或工程护栏时同轮更新对应活文档（`ARCHITECTURE.md`、`DEVELOPMENT.md` 或域 `contract.md`）；**不为假设性错误提前堆砌预防检查或 Hook**——只有遇到真实 Bug 或复发痛点时，才沉淀进活文档、关键处 `Why` 注释、边界回归测试，或按 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) 流程定向长出最小门禁/Hook。
-6. **高风险改动必过独立只读 Review**：触发范围与审查维度见 [pre-pr-check/SKILL.md](.agents/skills/pre-pr-check/SKILL.md)。
+6. **高风险 Review 须人工确认**：高风险改动先提醒用户，**禁止自动启动**独立只读 Review，须等人工明确确认后再执行（触发范围与审查维度见 [pre-pr-check/SKILL.md](.agents/skills/pre-pr-check/SKILL.md)）。
 7. **3 次失败止损**：同一根因连改 3 次仍失败立刻停手上浮事实与卡点，不继续盲目试错。
 
 ## 文档写作与预算维护
