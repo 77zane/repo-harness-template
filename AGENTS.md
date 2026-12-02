@@ -1,30 +1,32 @@
 # AGENTS.md
 
-面向 AI 编程 Agent 的常驻操作协议。本文件只放**按需路由与不可违背红线**；机制明细归口对应活文档（`One home per fact`）。
+面向 AI 编程 Agent 的常驻操作协议。本文件只放**按需路由、作业流程与硬红线**；机制明细归口对应活文档（`One home per fact`）。
 
 ## 路由地图（按需查阅）
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 全局架构、共享底座、业务承重墙与源码锚点（改动业务行为前必读）。
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — 完整命令表、现行门禁明细、`provisional` 暂行标记写法、CI 流水线、按痛点新增护栏流程与私有隔离（排查门禁报错、打暂行标记或改动 CI/护栏时查阅）。
-- `src/domains/<name>/contract.md` — 相互隔离的业务域契约（修改对应业务域源码前必读）。
-- [.agents/skills/pre-pr-check/SKILL.md](.agents/skills/pre-pr-check/SKILL.md) — 高风险改动提交前核对与独立只读 Review 维度（高风险改动提交前按需加载）。
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — 全局架构、共享底座、承重墙红线与源码锚点（改动业务前必读）。
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — 命令表、现行门禁、`provisional` 写法、CI、按痛点演进流程与私有隔离（排查门禁、打暂行标记或改护栏/CI 时查阅）。
+- `src/domains/<name>/contract.md` — 各业务域契约（修改对应域源码前必读）。
+- [.agents/skills/pre-pr-check/SKILL.md](.agents/skills/pre-pr-check/SKILL.md) — 提交/推送前双项确认、独立只读 Review 维度与按方向渐进式沉淀（提交/推送前按需加载）。
+- `HANDOFF.md`（本机私有，若存在则在开工前查阅）— 跨会话交接与已拍板但暂未开工的待办决策；对应项开工落进活文档后随即清除。
 - 忽略生成与本机目录：`node_modules/`、`dist/`、`coverage/`、`.scratch/`。
 
-## 验证口令
+## 默认作业流程
 
-迭代时跑最小相关检查（如 `npm run check:quick`），交付前必须在最后一次改动后实跑 **`npm run check`** 确认通过（与 CI 同源；**未经最后一次改动后实跑，严禁宣称通过**）。其余命令与门禁细则见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)。
+1. **先读路由、先定文档（Doc-First）**：动手前按路由读架构与域契约；需求模糊、跨多域或需改既有承重墙/契约时先对齐方案。凡涉及架构、契约、护栏或重要决策，**先原地更新对应活文档再编码**（一次性草稿放对话或 `.scratch/`）；纯内部重构且契约未变可直接开发。
+2. **TDD 开发 + 快检闭环**：默认 **TDD**（开发与修 Bug 均先写红灯测试再实现转绿，对外行为钉在 `tests/boundary/`）；`Why` 注释随代码就近同写；实现微调时即时回校文档。每轮改完**自动跑最小相关快检**（如 `npm run check:quick` + 相关测试），同根因连败 3 次停手上浮。
+3. **如实阶段汇报**：写清改动内容、实跑过的快检命令与结果，以及未跑全量门禁/全量回归等未覆盖范围（**未经最后一次改动后实跑，严禁宣称通过**）。
+4. **提交/推送前人工确认收口**：不自动跑慢活、不自动启动 Review；提交/推送前向用户显式确认是否执行：① **全量门禁与全量回归**（`npm run check`）；② **独立只读 Review**（触及架构/契约/底座/装配/护栏/CI/并发安全或大变更时提示，覆盖业务+工程双维度，详见 [pre-pr-check/SKILL.md](.agents/skills/pre-pr-check/SKILL.md)）。
 
-## 不可违背的红线
+## 硬红线
 
-1. **严格架构边界与防御编码**：遵守 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 的域隔离与底座隔离规则，严禁空 `catch {}` 及无理由超大文件（由 `check:boundaries` 拦截）。
-2. **禁止制造兼容债**：优先收束到单一实现路径。除非受外部契约强制约束，否则禁止留下 legacy shim、双轨兜底分支、注释掉的旧代码或无消费者的空抽象。
-3. **测试钉住外部可观测边界**：用户/协议可见行为必须通过真实装配入口测（`tests/boundary/`），不得只测孤立底层类；新增或改动 `scripts/` 门禁或文档锚点时，同步在 `tests/architecture/` 补反例自测。修 Bug 必先**证伪红灯**。
-4. **注释只写就近 `Why`**：在反直觉常量、顺序约束或不变量旁写 1–2 行原因；禁止写历史流水账或复述代码。
-5. **活文档同轮同步 & 痛点驱动演进**：改动架构、接口、行为或工程护栏时同轮更新对应活文档（`ARCHITECTURE.md`、`DEVELOPMENT.md` 或域 `contract.md`）；**不为假设性错误提前堆砌预防检查或 Hook**——只有遇到真实 Bug 或复发痛点时，才沉淀进活文档、关键处 `Why` 注释、边界回归测试，或按 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) 流程定向长出最小门禁/Hook。
-6. **高风险 Review 须人工确认**：高风险改动先提醒用户，**禁止自动启动**独立只读 Review，须等人工明确确认后再执行（触发范围与审查维度见 [pre-pr-check/SKILL.md](.agents/skills/pre-pr-check/SKILL.md)）。
-7. **3 次失败止损**：同一根因连改 3 次仍失败立刻停手上浮事实与卡点，不继续盲目试错。
+1. **架构边界与防御编码**：遵守 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) 域与底座隔离，严禁空 `catch {}` 及无理由超 500 行文件（`check:boundaries` 拦截）。
+2. **禁制造兼容债**：收束到单一路径；除非受外部契约强约束，禁留 legacy shim、双轨兜底、注释旧代码或空抽象。
+3. **真实边界测试与门禁自测**：用户/协议可见行为必须通过真实装配入口测（`tests/boundary/`），不得只测底层类；新增或改动 `scripts/` 门禁或文档锚点时，同步在 `tests/architecture/` 补反例自测。
+4. **注释只写就近 `Why`**：在反直觉常量、顺序约束或不变量旁写 1–2 行原因；禁写历史流水账或复述代码。
+5. **痛点驱动演进**：不为假设性错误提前堆砌检查或 Hook；仅遇真实 Bug 或复发痛点时，才沉淀进活文档、`Why` 注释、边界测试或按 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) 定向长出最小门禁/Hook。
 
-## 文档写作与预算维护
+## 文档纪律与沉淀
 
-- **活文档纪律**：只写当前已生效事实（临时权宜做法须打 `provisional` 标记注明日期与理由，格式见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)，勿混入核心红线）；禁止跨文档重复陈述规则（改用相对链接），不留 `WIP/TODO`、流水账或通用语言教程；相对链接与源码锚点由门禁自动校验。
-- **文档预算与准入**：本文件、`docs/ARCHITECTURE.md` 与 `docs/DEVELOPMENT.md` 均受 [scripts/doc-budgets.manifest.json](scripts/doc-budgets.manifest.json) 硬预算保护。新增 CI/门禁的完整说明默认归口 `docs/DEVELOPMENT.md`，不往本文件堆砌；本文件仅保留 AI 动手前必须提前知道的全局底线与触发开关，遇高成本踩坑或反复纠正时在汇报结尾主动建议是否沉淀为门禁或入口规则（未经确认不擅自扩写本文件），任一文档超限时优先精简、下沉或按专题拆分为更细文档。
+- **活文档与未开工决策切清**：入库活文档只留已生效事实与已拍板方向（写清方向与现状，不虚报已开发完；权宜做法打 `provisional` 标记，格式见 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)）；不跨文档重复、不留 `WIP/TODO` 或流水账。聊天敲定但暂不开发的**全局方向取舍**经确认后直接写进主 Spec；**具体暂未开工待办**提醒确认后暂存本机 `HANDOFF.md`（团队共享走 Issue/独立待办）。
+- **预算与沉淀分流**：核心文档受 [doc-budgets.manifest.json](scripts/doc-budgets.manifest.json) 硬预算保护，新增门禁/CI 细则默认归口 `docs/DEVELOPMENT.md`；超限优先精简或拆分。遇高成本踩坑或 Review 裁决后需改**主 Harness**（本文件、核心活文档、门禁/Hook）时，**先提议确认再改、改后复核**；属 Review 方向性校准的按 [pre-pr-check/SKILL.md](.agents/skills/pre-pr-check/SKILL.md) 先写后报。

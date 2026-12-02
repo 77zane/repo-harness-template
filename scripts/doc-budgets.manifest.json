@@ -8,7 +8,7 @@
     "maxBytes": 5000
   },
   "docs/DEVELOPMENT.md": {
-    "maxUnits": 3000,
-    "maxBytes": 14000
+    "maxUnits": 2000,
+    "maxBytes": 9500
   }
 }
