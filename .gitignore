@@ -15,5 +15,4 @@ coverage/
 AGENTS.override.md
 *.local.md
 *.local.json
-HANDOFF.md
 .scratch/

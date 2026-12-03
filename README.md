@@ -53,4 +53,5 @@ npm run check
 
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — **工程护栏与开发手册（人机共读）**：完整命令表、5 项门禁与 `provisional` 规则、三层测试、CI 流水线、按痛点演进护栏流程及共享/私有隔离。
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — **架构与业务红线**：全局承重墙、模块分层、源码锚点与业务域契约入口（各业务域细则见 `src/domains/<name>/contract.md`）。
+- [docs/pending-alignment.md](docs/pending-alignment.md) — **待对齐**：已定、代码未跟上的方向，全仓唯一允许文档与代码不一致处。
 - [AGENTS.md](AGENTS.md) — **AI 协作协议**：面向 AI 编程 Agent 的常驻硬红线与按需路由。

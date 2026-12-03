@@ -16,7 +16,7 @@ const ROOT = resolve(fileURLToPath(import.meta.url), '..', '..');
 const DEFAULT_PROVISIONAL_TTL_DAYS = 15;
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'coverage', '.scratch']);
 const LOCAL_PRIVATE_RE =
-  /(?:^|\/)(?:\.env(?!\.example$)(?:\.[^/]+)?|AGENTS\.override\.md|HANDOFF\.md|[^/]+\.local\.[^/]+|[^/]+\.log)$/i;
+  /(?:^|\/)(?:\.env(?!\.example$)(?:\.[^/]+)?|AGENTS\.override\.md|[^/]+\.local\.[^/]+|[^/]+\.log)$/i;
 // 拼接 token 防止本脚本扫描自身源码时误报；前缀边界排除 foo_provisional() 类函数名。
 // 只捕获括号参数，理由取"本标记到下一标记之间"的文本，避免同行多标记时贪婪吞掉后续标记。
 const MARKER_RE = new RegExp('(?<![A-Za-z0-9_])' + 'provisional' + '\\(([^)]*)\\)', 'g');

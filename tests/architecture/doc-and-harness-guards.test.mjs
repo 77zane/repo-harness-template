@@ -34,6 +34,8 @@ test('AGENTS.md、README.md 与 docs/DEVELOPMENT.md 入口完整且动态覆盖�
   const readmeMd = readFileSync(join(ROOT, 'README.md'), 'utf8');
   assert.ok(agentsMd.includes('docs/ARCHITECTURE.md'), 'AGENTS.md 必须指向 docs/ARCHITECTURE.md');
   assert.ok(agentsMd.includes('docs/DEVELOPMENT.md'), 'AGENTS.md 必须指向 docs/DEVELOPMENT.md');
+  assert.ok(agentsMd.includes('docs/pending-alignment.md'), 'AGENTS.md 必须指向 docs/pending-alignment.md');
+  assert.ok(existsSync(join(ROOT, 'docs/pending-alignment.md')), '必须存在 docs/pending-alignment.md');
   assert.ok(readmeMd.includes('docs/DEVELOPMENT.md'), 'README.md 必须指向 docs/DEVELOPMENT.md');
   assert.ok(readmeMd.includes('docs/ARCHITECTURE.md'), 'README.md 必须指向 docs/ARCHITECTURE.md');
   assert.ok(readmeMd.includes('AGENTS.md'), 'README.md 必须指向 AGENTS.md');
@@ -127,7 +129,7 @@ test('反例自测：verify-doc-budgets 必须拦截超预算、缺失文件与�
 test('反例自测：verify-md-links 必须拦截断链与畸形 URL，并正确处理缩进代码块、查询串与私有文档', () => {
   withTempDir((dir) => {
     writeFileSync(join(dir, 'target file.md'), '# ok\n');
-    writeFileSync(join(dir, 'HANDOFF.md'), '[broken](missing-in-local.md)\n');
+    writeFileSync(join(dir, 'AGENTS.override.md'), '[broken](missing-in-local.md)\n');
     writeFileSync(
       join(dir, 'doc.md'),
       [

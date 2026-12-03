@@ -55,7 +55,7 @@
 // provisional(long-term): ETA 未知的长期暂行，必须带理由
 ```
 
-- **必填与复查**：`since=YYYY-MM-DD` 与冒号后理由缺一即红；到期后转正、移除或重确认 `since`（即定期复查）。
+- **必填与复查**：`since=YYYY-MM-DD` 与冒号后理由缺一即红；对应 [pending-alignment.md](pending-alignment.md)「待对齐」条目时理由写明编号。到期变红后向用户报告，由用户决定转正、移除或延期，agent 不自行改 `since`。
 - **局限与豁免**：按墙钟日期判定（属工程提醒而非安全边界）；仅 `tests/architecture/` 反例行允许 `// harness-fixture` 豁免。
 
 ## 3. 按真实痛点演进护栏
@@ -74,4 +74,4 @@
 
 - **提交前核对 Skill**：[.agents/skills/pre-pr-check/SKILL.md](../.agents/skills/pre-pr-check/SKILL.md) 提供提交/推送前双项人工确认清单（全量门禁与回归 + 高风险/大变更双维度只读 Review），并支持按审查方向渐进式沉淀 `references/<topic>.md`（漏报检查点与已裁决误报豁免）。
 - **入库共享**：文档（`README.md`、`AGENTS.md`、`docs/`、`contract.md`）、`.agents/` 无密钥配置、`scripts/`、`tests/`、`.github/workflows/ci.yml`、`.gitattributes`。
-- **本机私有（见 [.gitignore](../.gitignore)，严禁入库）**：本地覆盖与跨会话暂存（`AGENTS.override.md`、`*.local.*`、`HANDOFF.md`、`.scratch/`）、真实 `.env*`、构建/日志产物；个人偏好留开发机全局配置。
+- **本机私有（见 [.gitignore](../.gitignore)，严禁入库）**：本地覆盖与临时草稿（`AGENTS.override.md`、`*.local.*`、`.scratch/`）、真实 `.env*`、构建/日志产物；个人偏好留开发机全局配置。

@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(import.meta.url), '..', '..');
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'coverage', '.scratch']);
-const LOCAL_MD_RE = /(?:^|\/)(?:AGENTS\.override\.md|HANDOFF\.md|[^/]+\.local\.md)$/i;
+const LOCAL_MD_RE = /(?:^|\/)(?:AGENTS\.override\.md|[^/]+\.local\.md)$/i;
 const URI_SCHEME_RE = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 
 /**
