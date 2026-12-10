@@ -37,7 +37,7 @@
 | ─── | ─── | ─── | ─── |
 | `provisional` | [check-provisional.mjs](../scripts/check-provisional.mjs) | 扫描受管文本的暂行标记，拦截超期、缺 `since`/理由或非法参数（写法见下） | 转正/移除、重确认 `since`，或改 `long-term` 带理由 |
 | ─── | ─── | ─── | ─── |
-| `tests` | `node --test` | 运行全部三层测试（`unit` + `boundary` + `architecture`） | 修复实现或同步修正测试预期 |
+| `tests` | `node --test` | 运行全部三层测试（`unit` + `boundary` + `architecture`）；汇总行写出跳过的用例数（只提示、不阻塞） | 修复实现或同步修正测试预期；有跳过的查明原因并补跑 |
 
 ### 三层测试职责
 

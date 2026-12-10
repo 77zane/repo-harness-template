@@ -5,7 +5,7 @@
  * - node scripts/run-gates.mjs --test <unit,boundary,architecture>
  */
 
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
@@ -88,6 +88,43 @@ export function resolveModeGates(mode, rootDir = ROOT) {
 }
 
 /**
+ * 从 node --test 汇总行取未执行的用例数。
+ * Why：跳过与 todo 不算失败，不单独报出来，没跑的用例就混在“全部通过”里。
+ * @param {string} output
+ * @returns {number}
+ */
+export function countSkipped(output) {
+  let total = 0;
+  for (const key of ['skipped', 'todo']) {
+    const hits = [...output.matchAll(new RegExp(`^(?:\\x1b\\[[\\d;]*m)*[ℹ#] ${key} (\\d+)`, 'gm'))];
+    total += Number(hits.at(-1)?.[1] ?? 0);
+  }
+  return total;
+}
+
+/**
+ * 边跑边原样输出，同时留一份文本供汇总。
+ * @param {string[]} args
+ * @returns {Promise<{ ok: boolean, output: string }>}
+ */
+function runTee(args) {
+  return new Promise((done) => {
+    const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['inherit', 'pipe', 'inherit'] });
+    let output = '';
+    child.stdout.setEncoding('utf8');
+    child.stdout.on('data', (chunk) => {
+      output += chunk;
+      process.stdout.write(chunk);
+    });
+    child.on('error', (err) => {
+      console.error(err.message);
+      done({ ok: false, output });
+    });
+    child.on('close', (code) => done({ ok: code === 0, output }));
+  });
+}
+
+/**
  * @param {string} metaUrl
  */
 function isCliEntry(metaUrl) {
@@ -129,23 +166,23 @@ if (isCliEntry(import.meta.url)) {
 
   const t0 = performance.now();
   let failedCount = 0;
+  let skippedCount = 0;
 
   console.log(`run-gates [${mode}]：开始执行 ${gates.length} 项门禁...`);
 
   for (const gate of gates) {
     const start = performance.now();
-    const res = spawnSync(process.execPath, gate.args, {
-      cwd: ROOT,
-      stdio: 'inherit',
-    });
+    const { ok, output } = await runTee(gate.args);
     const ms = Math.round(performance.now() - start);
-    const ok = res.status === 0;
+    const skipped = gate.args[0] === '--test' ? countSkipped(output) : 0;
+    skippedCount += skipped;
+    const note = skipped ? `，${skipped} 个用例未执行` : '';
 
     if (!ok) {
       failedCount += 1;
-      console.error(`  [FAIL] ${gate.id} (${ms}ms)`);
+      console.error(`  [FAIL] ${gate.id} (${ms}ms${note})`);
     } else {
-      console.log(`  [OK]   ${gate.id} (${ms}ms)`);
+      console.log(`  [OK]   ${gate.id} (${ms}ms${note})`);
     }
   }
 
@@ -155,5 +192,5 @@ if (isCliEntry(import.meta.url)) {
     process.exit(1);
   }
 
-  console.log(`run-gates [${mode}]：全部通过（耗时 ${totalMs}ms）`);
+  console.log(`run-gates [${mode}]：全部通过（耗时 ${totalMs}ms）${skippedCount ? `；注意：${skippedCount} 个用例跳过未执行` : ''}`);
 }

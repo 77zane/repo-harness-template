@@ -6,7 +6,7 @@ import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkBoundaries, checkSourceContent } from '../../scripts/check-boundaries.mjs';
 import { checkProvisional, findProvisionalViolations } from '../../scripts/check-provisional.mjs';
-import { collectTestFiles, resolveModeGates } from '../../scripts/run-gates.mjs';
+import { collectTestFiles, countSkipped, resolveModeGates } from '../../scripts/run-gates.mjs';
 import { checkDocBudgets, countUnits } from '../../scripts/verify-doc-budgets.mjs';
 import { verifyMarkdownLinks } from '../../scripts/verify-md-links.mjs';
 
@@ -79,6 +79,13 @@ test('run-gates 必须动态发现全部三层测试文件，并在任意测试�
     // 缺少 tests/boundary/ 时，check 模式必须拒绝静默通过。
     assert.throws(() => resolveModeGates('check', dir), /tests\/boundary\//);
   });
+});
+
+test('run-gates 必须从测试输出中取出未执行的用例数（跳过与 todo），不被用例名干扰', () => {
+  assert.equal(countSkipped('ℹ pass 14\nℹ fail 0\nℹ skipped 1\nℹ todo 2\n'), 3);
+  assert.equal(countSkipped('# pass 14\r\n# skipped 12\r\n# todo 0\r\n'), 12);
+  assert.equal(countSkipped('\u001b[34mℹ skipped 4\u001b[39m\n\u001b[34mℹ todo 0\u001b[39m\n'), 4);
+  assert.equal(countSkipped('✔ skipped 9 个分块 (1ms)\nℹ skipped 0\nℹ todo 0\n'), 0);
 });
 
 test('docs/ARCHITECTURE.md 中引用的所有源码锚点存在，且每个业务域都有 contract.md', () => {
