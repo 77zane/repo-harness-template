@@ -9,6 +9,7 @@
 - [docs/pending-alignment.md](docs/pending-alignment.md) — 待对齐：已定、代码未跟上的方向（开工前必读）。
 - `src/domains/<name>/contract.md` — 各业务域契约（修改对应域源码前必读）。
 - [.agents/skills/pre-pr-check/SKILL.md](.agents/skills/pre-pr-check/SKILL.md) — 提交/推送前双项确认、独立只读 Review 维度与按方向渐进式沉淀（提交/推送前按需加载）。
+- [.agents/skills/harness-review/SKILL.md](.agents/skills/harness-review/SKILL.md) — Harness 三角度独立验收（改了 `AGENTS.md`、核心文档、`scripts/`、Hook 或 CI 后按需加载）。
 - 忽略生成与本机目录：`node_modules/`、`dist/`、`coverage/`、`.scratch/`。
 
 ## 默认作业流程
